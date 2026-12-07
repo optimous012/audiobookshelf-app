@@ -289,7 +289,12 @@ class AbsDatabase : Plugin() {
     }
 
     apiHandler.syncLocalMediaProgressForUser {
-      val savedSessions = DeviceManager.dbManager.getPlaybackSessions().filter { it.serverConnectionConfigId == DeviceManager.serverConnectionConfigId }
+      // Send the most recent sessions first. The server only updates progress from a session if the session is
+      //   newer than the current progress, so an older session synced afterwards can't overwrite newer progress.
+      //   (Saved sessions are otherwise returned in no particular order)
+      val savedSessions = DeviceManager.dbManager.getPlaybackSessions()
+        .filter { it.serverConnectionConfigId == DeviceManager.serverConnectionConfigId }
+        .sortedByDescending { it.updatedAt }
 
       if (savedSessions.isNotEmpty()) {
         apiHandler.sendSyncLocalSessions(savedSessions) { success, errorMsg ->

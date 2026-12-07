@@ -565,9 +565,11 @@ class ApiClient {
             }
             
             // Send saved playback sessions to server and remove them from db
+            // Send the most recent sessions first. The server only updates progress from a session if the session is
+            //   newer than the current progress, so an older session synced afterwards can't overwrite newer progress.
             let playbackSessions = Database.shared.getAllPlaybackSessions().filter {
                 $0.serverConnectionConfigId == Store.serverConfig?.id
-            }.map { $0.freeze() }
+            }.map { $0.freeze() }.sorted { ($0.updatedAt ?? 0) > ($1.updatedAt ?? 0) }
             AbsLogger.info(message: "syncLocalSessionsWithServer: Found \(playbackSessions.count) playback sessions for server (first sync: \(isFirstSync))")
             if (!playbackSessions.isEmpty) {
                 let success = await ApiClient.reportAllLocalPlaybackSessions(playbackSessions)
